@@ -170,8 +170,9 @@ namespace Microsoft.Agents.Authentication.Msal
         public async Task<string> GetAgenticApplicationTokenAsync(string tenantId, string agentAppInstanceId, CancellationToken cancellationToken = default)
         {
             AssertionHelpers.ThrowIfNullOrWhiteSpace(agentAppInstanceId, nameof(agentAppInstanceId));
+            var innerClientApplication = InnerCreateClientApplication(tenantId);
 
-            if (InnerCreateClientApplication(tenantId) is IConfidentialClientApplication msalApplication)
+            if (innerClientApplication is IConfidentialClientApplication msalApplication)
             {
                 var tokenResult = await msalApplication
                     .AcquireTokenForClient(["api://AzureAdTokenExchange/.default"]).WithFmiPath(agentAppInstanceId)
@@ -179,7 +180,14 @@ namespace Microsoft.Agents.Authentication.Msal
 
                 return tokenResult.AccessToken;
             }
+            else if (innerClientApplication is IManagedIdentityApplication managedIdentityApplication)
+            {
+                var tokenResult = await managedIdentityApplication
+                    .AcquireTokenForManagedIdentity("api://AzureAdTokenExchange/.default")
+                    .ExecuteAsync(cancellationToken).ConfigureAwait(false);
 
+                return tokenResult.AccessToken;
+            }
             throw new InvalidOperationException("Only IConfidentialClientApplication is supported for Agentic.");
         }
 
@@ -444,7 +452,7 @@ namespace Microsoft.Agents.Authentication.Msal
 
         [JsonPropertyName("expires_in")]
         public int ExpiresIn { get; set; }
-    
+
         [JsonPropertyName("ext_expires_in")]
         public int ExtExpiresIn { get; set; }
 
